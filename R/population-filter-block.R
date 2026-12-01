@@ -618,6 +618,14 @@ dm_label_subjects <- function(data) {
 #' single patients, by the id clinicians use. A study without `SUBJID` gets
 #' no such chip: the crossfilter drops a featured column no table carries.
 #'
+#' # Defaults from the data
+#'
+#' The subject table (`adsl`, or a single data frame) can carry `featured` in
+#' its `blockr_provenance` attribute, under `defaults$population_filter`. See
+#' [provenance_defaults()]. It is read once, when the first data arrives, and
+#' used only when the block was given no `featured` of its own. `SUBJID` is
+#' added as above.
+#'
 #' @param featured Columns worth showing up front, e.g.
 #'   `c("TRT", "SEX", "RACE", "AETOXGR")`.
 #' @param pinned The column the board is split by at start, one of `featured`.
@@ -698,6 +706,8 @@ expr_server.population_filter_block <- function(x, data, ...) {
   out <- NextMethod()
   stamp_as <- attr(x, "stamp_as") %||% "Group"
 
+  featured_from_provenance(out[["state"]][["featured"]], data[["data"]])
+
   # Hold the inherited reactives in their own names: reading them back out of
   # `out` inside the wrapper would make the wrapper call itself.
   filtered <- out[["expr"]]
@@ -769,6 +779,48 @@ expr_server.population_filter_block <- function(x, data, ...) {
   })
 
   out
+}
+
+# Fill `featured` from the subject table's provenance defaults, once, when the
+# first data arrives. A block that holds only the automatic SUBJID chip was
+# given nothing, so the defaults go in front of it; anything else, from the
+# constructor or a restored board, is left alone. The crossfilter redraws its
+# chips when `featured` changes.
+featured_from_provenance <- function(featured, data) {
+  if (!is.function(featured) || !is.function(data)) {
+    return(invisible(NULL))
+  }
+  done <- new.env(parent = emptyenv())
+  done$value <- FALSE
+  shiny::observe({
+    if (done$value) return()
+    tbl <- population_subject_table(tryCatch(data(), error = function(e) NULL))
+    if (!is.data.frame(tbl)) return()
+    done$value <- TRUE
+    shiny::isolate(featured(fill_featured(featured(), tbl)))
+  })
+  invisible(NULL)
+}
+
+# The featured vocabulary after the defaults are applied.
+fill_featured <- function(featured, tbl) {
+  featured <- as.character(unlist(featured))
+  def <- provenance_defaults(tbl, "population_filter")$featured
+  def <- as.character(unlist(def))
+  if (!length(def) || length(setdiff(featured, "SUBJID"))) {
+    return(featured)
+  }
+  unique(c(def, "SUBJID"))
+}
+
+# The table the population defaults are read from: a data frame itself, or
+# the subject table of a dm.
+population_subject_table <- function(data) {
+  if (is.data.frame(data)) return(data)
+  if (!inherits(data, "dm")) return(NULL)
+  tbl <- dm_population_table(data)
+  if (is.null(tbl)) return(NULL)
+  dm::dm_get_tables(data)[[tbl]]
 }
 
 # The state entry as the expression carries it: what the stamp needs and

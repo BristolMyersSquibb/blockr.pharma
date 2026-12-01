@@ -59,3 +59,11 @@ gear.
 single patients, by the id clinicians use. A study without \code{SUBJID} gets
 no such chip: the crossfilter drops a featured column no table carries.
 }
+\section{Defaults from the data}{
+The subject table (\code{adsl}, or a single data frame) can carry \code{featured} in
+its \code{blockr_provenance} attribute, under \code{defaults$population_filter}. See
+\code{\link[=provenance_defaults]{provenance_defaults()}}. It is read once, when the first data arrives, and
+used only when the block was given no \code{featured} of its own. \code{SUBJID} is
+added as above.
+}
+
