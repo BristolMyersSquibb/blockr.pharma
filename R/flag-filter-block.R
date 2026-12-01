@@ -70,6 +70,18 @@
 #' (the definition of "treatment-emergent" differs between studies), so it is
 #' block state, set in the gear and saved with the board.
 #'
+#' # Defaults from the data
+#'
+#' The target table can carry start values in its `blockr_provenance`
+#' attribute, under `defaults$flag_filter`, with the same fields as the
+#' arguments: `columns`, `selected` and `footnotes`. See
+#' [provenance_defaults()]. They are read once per table, when its data first
+#' arrives, and fill only what the block was not given: `columns` and
+#' `selected` when the block has no columns, and footnotes for flags that
+#' have none. A block with columns keeps its ticks, also when none are
+#' ticked, so a restored board comes back as it was saved. A table picked in
+#' the gear gets its own defaults.
+#'
 #' # What a ticked box emits
 #'
 #' * a `logical` column: `col %in% TRUE`
@@ -181,12 +193,39 @@ new_flag_filter_block <- function(columns = character(),
           invisible(TRUE)
         }
 
+        # Defaults the target table carries in its provenance (see
+        # provenance_defaults()), read once per table, so a later edit is
+        # never overwritten. Only what the block holds nothing of is filled.
+        filled <- new.env(parent = emptyenv())
+        # `given`: whether the block held columns before the table switch
+        # filled them in, i.e. it came from a constructor or a saved board.
+        fill_defaults <- function(given) {
+          d <- target()
+          if (!is.data.frame(d)) return(invisible(FALSE))
+          key <- r_table() %||% ""
+          if (identical(filled$key, key)) return(invisible(FALSE))
+          filled$key <- key
+          new <- flag_fill_defaults(
+            list(columns = r_cols(), selected = r_sel(),
+                 footnotes = r_notes()),
+            provenance_defaults(d, "flag_filter"),
+            names(d),
+            given = given
+          )
+          r_cols(new$columns)
+          r_sel(new$selected)
+          r_notes(new$footnotes)
+          invisible(TRUE)
+        }
+
         # A block added from the UI starts with `table = NULL`; handed a dm it
         # settles on the default table, handed a frame after a dm it drops
         # the table. A saved table the dm no longer carries is kept, so the
         # error says which one is gone and the select can repoint it.
         shiny::observeEvent(data(), {
+          given <- length(r_cols()) > 0L
           switch_table(flag_resolve_table(input_data(), r_table()))
+          fill_defaults(given)
         }, priority = 10)
 
         # The TRUE union count, not the client's sum of per-flag counts: a
@@ -232,6 +271,7 @@ new_flag_filter_block <- function(columns = character(),
                 inherits(input_data(), "dm")) {
             self_write$active <- FALSE
             switch_table(tbl)
+            fill_defaults(given = FALSE)
             push_meta()
             return()
           }
@@ -532,6 +572,40 @@ flag_filter_clause <- function(selected, shape = NULL, footnotes = NULL) {
     USE.NAMES = FALSE
   )
   paste(parts, collapse = " or ")
+}
+
+#' Fill empty state from a table's provenance defaults
+#'
+#' `state` holds `columns`, `selected` and `footnotes`; `defaults` is the
+#' table's `flag_filter` entry. Columns and ticks are filled only when the
+#' block was `given` no columns, footnotes only for flags without one. A
+#' block with columns and no ticks keeps no ticks. Ticks are kept to
+#' columns the table has and added to the columns, so a box is never ticked
+#' without being shown.
+#' @noRd
+flag_fill_defaults <- function(state, defaults, available,
+                               given = length(state$columns) > 0L) {
+  if (!length(defaults)) {
+    return(state)
+  }
+  chr <- function(x) as.character(unlist(x, use.names = FALSE))
+  # A block with columns was given something (a saved board always has
+  # them), so its ticks are left alone, even when there are none: nothing
+  # ticked is a valid choice.
+  if (!given && length(defaults$columns)) {
+    state$columns <- intersect(chr(defaults$columns), available)
+  }
+  if (!given && !length(state$selected) && length(defaults$selected)) {
+    sel <- intersect(chr(defaults$selected), available)
+    state$columns <- union(state$columns, sel)
+    state$selected <- sel
+  }
+  notes <- flag_clean_footnotes(defaults$footnotes)
+  new <- setdiff(names(notes), names(state$footnotes))
+  if (length(new)) {
+    state$footnotes <- c(state$footnotes, notes[new])
+  }
+  state
 }
 
 #' Footnote text as a named list of strings, blanks dropped
