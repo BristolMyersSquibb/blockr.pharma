@@ -102,10 +102,11 @@ The target table can carry start values in its \code{blockr_provenance}
 attribute, under \code{defaults$flag_filter}, with the same fields as the
 arguments: \code{columns}, \code{selected} and \code{footnotes}. See
 \code{\link[=provenance_defaults]{provenance_defaults()}}. They are read once per table, when its data first
-arrives, and fill only what the block was not given: an empty \code{columns} or
-\code{selected}, and footnotes for flags that have none. Constructor values and
-a restored board's state win. A table picked in the gear gets its own
-defaults.
+arrives, and fill only what the block was not given: \code{columns} and
+\code{selected} when the block has no columns, and footnotes for flags that
+have none. A block with columns keeps its ticks, also when none are
+ticked, so a restored board comes back as it was saved. A table picked in
+the gear gets its own defaults.
 }
 
 \section{What a ticked box emits}{

@@ -76,10 +76,11 @@
 #' attribute, under `defaults$flag_filter`, with the same fields as the
 #' arguments: `columns`, `selected` and `footnotes`. See
 #' [provenance_defaults()]. They are read once per table, when its data first
-#' arrives, and fill only what the block was not given: an empty `columns` or
-#' `selected`, and footnotes for flags that have none. Constructor values and
-#' a restored board's state win. A table picked in the gear gets its own
-#' defaults.
+#' arrives, and fill only what the block was not given: `columns` and
+#' `selected` when the block has no columns, and footnotes for flags that
+#' have none. A block with columns keeps its ticks, also when none are
+#' ticked, so a restored board comes back as it was saved. A table picked in
+#' the gear gets its own defaults.
 #'
 #' # What a ticked box emits
 #'
@@ -196,7 +197,9 @@ new_flag_filter_block <- function(columns = character(),
         # provenance_defaults()), read once per table, so a later edit is
         # never overwritten. Only what the block holds nothing of is filled.
         filled <- new.env(parent = emptyenv())
-        fill_defaults <- function() {
+        # `given`: whether the block held columns before the table switch
+        # filled them in, i.e. it came from a constructor or a saved board.
+        fill_defaults <- function(given) {
           d <- target()
           if (!is.data.frame(d)) return(invisible(FALSE))
           key <- r_table() %||% ""
@@ -206,7 +209,8 @@ new_flag_filter_block <- function(columns = character(),
             list(columns = r_cols(), selected = r_sel(),
                  footnotes = r_notes()),
             provenance_defaults(d, "flag_filter"),
-            names(d)
+            names(d),
+            given = given
           )
           r_cols(new$columns)
           r_sel(new$selected)
@@ -219,8 +223,9 @@ new_flag_filter_block <- function(columns = character(),
         # the table. A saved table the dm no longer carries is kept, so the
         # error says which one is gone and the select can repoint it.
         shiny::observeEvent(data(), {
+          given <- length(r_cols()) > 0L
           switch_table(flag_resolve_table(input_data(), r_table()))
-          fill_defaults()
+          fill_defaults(given)
         }, priority = 10)
 
         # The TRUE union count, not the client's sum of per-flag counts: a
@@ -266,7 +271,7 @@ new_flag_filter_block <- function(columns = character(),
                 inherits(input_data(), "dm")) {
             self_write$active <- FALSE
             switch_table(tbl)
-            fill_defaults()
+            fill_defaults(given = FALSE)
             push_meta()
             return()
           }
@@ -573,19 +578,24 @@ flag_filter_clause <- function(selected, shape = NULL, footnotes = NULL) {
 #'
 #' `state` holds `columns`, `selected` and `footnotes`; `defaults` is the
 #' table's `flag_filter` entry. Columns and ticks are filled only when the
-#' block holds none, footnotes only for flags without one. Ticks are kept to
+#' block was `given` no columns, footnotes only for flags without one. A
+#' block with columns and no ticks keeps no ticks. Ticks are kept to
 #' columns the table has and added to the columns, so a box is never ticked
 #' without being shown.
 #' @noRd
-flag_fill_defaults <- function(state, defaults, available) {
+flag_fill_defaults <- function(state, defaults, available,
+                               given = length(state$columns) > 0L) {
   if (!length(defaults)) {
     return(state)
   }
   chr <- function(x) as.character(unlist(x, use.names = FALSE))
-  if (!length(state$columns) && length(defaults$columns)) {
+  # A block with columns was given something (a saved board always has
+  # them), so its ticks are left alone, even when there are none: nothing
+  # ticked is a valid choice.
+  if (!given && length(defaults$columns)) {
     state$columns <- intersect(chr(defaults$columns), available)
   }
-  if (!length(state$selected) && length(defaults$selected)) {
+  if (!given && !length(state$selected) && length(defaults$selected)) {
     sel <- intersect(chr(defaults$selected), available)
     state$columns <- union(state$columns, sel)
     state$selected <- sel
