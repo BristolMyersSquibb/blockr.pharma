@@ -76,6 +76,14 @@ selected_id <- function() {
        return r ? r.getAttribute('data-usubjid') : null; })()")
 }
 
+# The id a reader sees for a USUBJID, as its cohort row prints it: the
+# SUBJID where the study has one. The header shows the same label.
+shown_label <- function(id) {
+  js(sprintf(
+    "document.querySelector('.pp-pt[data-usubjid=\"%s\"] .pp-pt-id').innerText.trim()",
+    id))
+}
+
 header_who <- function() {
   js("(function(){ var e = document.querySelector('[id$=subject_title] .pp-head-title');
        return e ? e.innerText.trim() : null; })()")
@@ -98,13 +106,14 @@ search_value <- function() {
 # The profile is showing `id`: header names it, no ghost is left, and every
 # panel has painted a canvas.
 wait_profile <- function(id) {
+  label <- shown_label(id)
   wait_js(sprintf(
     "(function(){
        var w = document.querySelector('[id$=subject_title] .pp-head-title');
        return !!w && w.innerText.trim() === '%s' &&
          !document.querySelector('.pp-chart-ghost') &&
          document.querySelectorAll('[id*=viz_slot_] canvas').length > 0;
-     })()", id))
+     })()", label))
   app$wait_for_idle()
 }
 
@@ -222,7 +231,7 @@ test_that("the cohort lists every subject and a click picks one", {
 
   pick_patient(ids[1])
   expect_identical(selected_id(), ids[1])
-  expect_identical(header_who(), ids[1])
+  expect_identical(header_who(), shown_label(ids[1]))
   expect_length(slot_ids(), 5)
   expect_equal(js("document.querySelectorAll('.pp-layout .shiny-output-error').length"), 0)
 
@@ -252,7 +261,7 @@ test_that("a second pick updates the panels in place: no slot render, same canva
   expect_gte(js("document.querySelectorAll('[id*=viz_slot_] canvas').length"), 5)
   # And the charts show the new patient: the treatment strip names its arm
   # from this patient's data, and the header reads the id.
-  expect_identical(header_who(), ids[5])
+  expect_identical(header_who(), shown_label(ids[5]))
 
   pick_patient(ids[1])
 })
@@ -292,7 +301,7 @@ test_that("arrow keys walk the list in DOM order without a focus ring", {
   Sys.sleep(1)
   # No jump back once the server answers, and the burst was one pick.
   expect_identical(selected_id(), ids[21])
-  expect_identical(header_who(), ids[21])
+  expect_identical(header_who(), shown_label(ids[21]))
   expect_identical(unlist(spy_inputs("-pick_subject")), ids[21])
 
   # Slow taps each load a patient.
@@ -702,7 +711,14 @@ test_that("the filter word lists the patient's terms, then the cohort's, and fil
   skip_if_no_app()
   skip_if_not_installed("safetyData")
 
-  pick_patient(js("document.querySelector('.pp-pt').getAttribute('data-usubjid')"))
+  # The first listed patient with two or more AE terms, so the gantt has
+  # lanes to filter. The list's first row may have none.
+  adae <- safetyData::adam_adae
+  n_terms <- tapply(as.character(adae$AEDECOD), adae$USUBJID,
+                    function(x) length(unique(x)))
+  listed <- unlist(js("[...document.querySelectorAll('.pp-pt')]
+                        .map(r => r.getAttribute('data-usubjid'))"))
+  pick_patient(listed[listed %in% names(n_terms)[n_terms > 1]][1])
   lanes <- function() {
     js("(function(){
           var el = document.querySelector('[id*=viz_slot_ae_gantt] .echarts4r');
@@ -730,7 +746,6 @@ test_that("the filter word lists the patient's terms, then the cohort's, and fil
 
   # A term this patient has none of is offered too, so a filter can be armed
   # before paging through the cohort.
-  adae <- safetyData::adam_adae
   who <- selected_id()
   mine <- unique(as.character(adae$AEDECOD[adae$USUBJID == who]))
   others <- setdiff(unique(as.character(adae$AEDECOD)), mine)
