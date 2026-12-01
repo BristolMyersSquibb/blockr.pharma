@@ -7,7 +7,8 @@
 # theme sidebar), else in a known order for the CDISC vocabularies, else as
 # they sort; the last is the worst, which the closed stripe shows where
 # records overlap. Colours come from the scale map, bound by the column's
-# own name, else from the palettes here.
+# own name, then from the colours the source table carries in its provenance
+# (tl_apply_data_colors()), else from the palettes here.
 
 # Toxicity grade and severity, in either spelling; the first present lists.
 TL_AE_GRADE <- c("AETOXGR", "ATOXGR")
@@ -239,6 +240,57 @@ tl_field_order <- function(col, raw, lv, scale_map = NULL) {
     rep_len(TL_FIELD_SEQ, nrow(pairs))
   }
   stats::setNames(col_of, pairs$lv)
+}
+
+# The tables whose provenance can colour a level: response, AEs, con meds,
+# treatment, in that order.
+tl_colour_tables <- function(tb) {
+  Filter(Negate(is.null), tb[c("adrs", "adae", "adcm", "adex")])
+}
+
+# A variable's level colours from the first table that carries them in its
+# provenance (pp_data_colors(), which follows `blockr_source`).
+tl_table_colors <- function(tables, var) {
+  for (tbl in tables) {
+    if (!var %in% names(tbl)) next
+    dc <- pp_data_colors(tbl, var)
+    if (!is.null(dc)) return(dc)
+  }
+  for (tbl in tables) {
+    dc <- pp_data_colors(tbl, var)
+    if (!is.null(dc)) return(dc)
+  }
+  NULL
+}
+
+# The colour levels with the colours the data carries. A level stands for
+# data variables and values (`keys`, tl_scale_keys()): one the scale map pins
+# under any of them keeps the map's colour (blockr.viz applies it through the
+# keys); else the data's colour for that value replaces the block's own.
+# Such a level drops its keys, so a pool in the map does not repaint it. The
+# order is the same as in the patient profile: the map's fixed colours, then
+# the data's, then the defaults here.
+tl_apply_data_colors <- function(colors, keys, tables, scale_map = NULL) {
+  out <- list(colors = colors, keys = keys)
+  if (!length(tables) || !is.data.frame(keys) || !nrow(keys)) return(out)
+  hit <- character()
+  for (lv in intersect(unique(keys$level), names(colors))) {
+    k <- keys[keys$level == lv, , drop = FALSE]
+    pinned <- any(vapply(seq_len(nrow(k)), function(i) {
+      k$key[[i]] %in% tl_scale_pins(scale_map, k$var[[i]])
+    }, NA))
+    if (pinned) next
+    for (i in seq_len(nrow(k))) {
+      dc <- tl_table_colors(tables, k$var[[i]])
+      if (k$key[[i]] %in% names(dc)) {
+        out$colors[[lv]] <- unname(dc[[k$key[[i]]]])
+        hit <- c(hit, lv)
+        break
+      }
+    }
+  }
+  out$keys <- keys[!keys$level %in% hit, , drop = FALSE]
+  out
 }
 
 # The values a scale map pins for `col`, in its order; none without one.

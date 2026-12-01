@@ -713,8 +713,13 @@ tl_colour_factor <- function(out, opt) {
     })
   }
   f <- factor(out$.colour, levels = unique(lv))
-  attr(f, "blockr_colors") <- stats::setNames(col, lv)[unique(lv)]
-  attr(f, "blockr_scale_keys") <- tl_scale_keys(out[drawn, , drop = FALSE])
+  dc <- tl_apply_data_colors(
+    stats::setNames(col, lv)[unique(lv)],
+    tl_scale_keys(out[drawn, , drop = FALSE]),
+    opt$colour_tables, opt$scale_map
+  )
+  attr(f, "blockr_colors") <- dc$colors
+  attr(f, "blockr_scale_keys") <- dc$keys
   attr(f, "label") <- "Colour"
   f
 }
