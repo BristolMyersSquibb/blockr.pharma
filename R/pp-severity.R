@@ -113,7 +113,7 @@ pp_sev_label <- function(sev) {
 #' that column — the vizs then use the built-in constants.
 #' @noRd
 pp_sev_scale_colors <- function(map, dm_obj, sev_col = NULL) {
-  if (is.null(map) || is.null(sev_col)) {
+  if (is.null(sev_col)) {
     return(NULL)
   }
 
@@ -135,5 +135,8 @@ pp_sev_scale_colors <- function(map, dm_obj, sev_col = NULL) {
   # Follow provenance via the canonical resolver: a severity column
   # copied/renamed upstream (picker blocks stamp `blockr_source`) inherits
   # its source column's binding.
-  blockr.theme::resolve_scales_col(map, sev_col, adae[[sev_col]])$color
+  # Map binding first, then the colors the data carries. Without either
+  # this is NULL and the vizs use the built-in constants.
+  pp_resolve_scales_col(map, sev_col, adae[[sev_col]],
+                        data_colors = pp_data_colors(adae, sev_col))$color
 }

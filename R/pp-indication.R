@@ -120,6 +120,7 @@ pp_indc_scale_colors <- function(map, dm_obj, indc_col = NULL,
   # levels and follows `blockr_source` provenance off it, so a copied or
   # renamed indication column inherits its source column's binding.
   column <- adcm[[indc_col]]
+  data_colors <- pp_data_colors(adcm, indc_col)
   keep <- !is.na(column) & nzchar(trimws(as.character(column)))
   column <- column[keep]
   if (!length(column)) {
@@ -134,8 +135,8 @@ pp_indc_scale_colors <- function(map, dm_obj, indc_col = NULL,
 
   # The board's binding for this column, with the theme palette filling
   # whatever it leaves open ...
-  res <- blockr.theme::resolve_scales_col(map, indc_col, column,
-                                          palette = pool)
+  res <- pp_resolve_scales_col(map, indc_col, column, palette = pool,
+                               data_colors = data_colors)
   # ... and, for a board with no binding at all, the palette on its own. An
   # unnamed color pool IS the "color these levels for me" request; letting
   # blockr.theme answer it keeps the level -> color assignment (and its
