@@ -1877,7 +1877,7 @@ pp_cohort_arm_colors <- function(frame, map = NULL, dm_obj = NULL,
     return(stats::setNames(character(), character()))
   }
 
-  if (!is.null(map) && !is.null(arm_col) && inherits(dm_obj, "dm")) {
+  if (!is.null(arm_col) && inherits(dm_obj, "dm")) {
     adsl <- tryCatch(
       dm::dm_get_tables(dm_obj)[[pp_subject_tbl_name(
         names(dm::dm_get_tables(dm_obj))
@@ -1886,7 +1886,10 @@ pp_cohort_arm_colors <- function(frame, map = NULL, dm_obj = NULL,
     )
     if (!is.null(adsl) && arm_col %in% colnames(adsl)) {
       res <- tryCatch(
-        blockr.theme::resolve_scales_col(map, arm_col, adsl[[arm_col]])$color,
+        pp_resolve_scales_col(
+          map, arm_col, adsl[[arm_col]],
+          data_colors = pp_data_colors(adsl, arm_col)
+        )$color,
         error = function(e) NULL
       )
       if (length(res) && !is.null(names(res))) {

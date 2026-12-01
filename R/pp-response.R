@@ -76,8 +76,9 @@ pp_resp_fallback_color <- function(resp) {
 #'
 #' The board scale map first, keyed on the response column (`AVALC`), so a
 #' board that binds it wins and provenance is followed the way
-#' [pp_indc_scale_colors()] follows it. The built-in constants fill whatever
-#' the map leaves open, and stand alone on a board with no map.
+#' [pp_indc_scale_colors()] follows it. Then the colors the data carries in
+#' its provenance ([pp_data_colors()]), which also apply on a board with no
+#' map. The built-in constants fill whatever both leave open.
 #'
 #' Unlike the indication colors this never returns `NULL` for want of a
 #' palette: the categories are a fixed clinical vocabulary with fixed
@@ -102,6 +103,9 @@ pp_resp_scale_colors <- function(map, dm_obj, paramcds = NULL,
                                  table = "adrs", value_col = "AVALC") {
   tbl <- tryCatch(dm::dm_get_tables(dm_obj)[[table]], error = function(e) NULL)
   if (is.null(tbl) || !value_col %in% colnames(tbl)) return(NULL)
+  # Read before the subset and as.data.frame(), which can drop attributes.
+  data_colors <- pp_data_colors(tbl, value_col)
+  src <- attr(tbl[[value_col]], "blockr_source", exact = TRUE)
   tbl <- as.data.frame(tbl)
   if (!is.null(paramcds) && length(paramcds) &&
         "PARAMCD" %in% colnames(tbl)) {
@@ -118,10 +122,14 @@ pp_resp_scale_colors <- function(map, dm_obj, paramcds = NULL,
   # Board first. resolve_scales_col() reads factor levels and follows
   # `blockr_source`, so a renamed response column inherits its source's
   # binding.
-  bound <- if (!is.null(map)) {
-    tryCatch(blockr.theme::resolve_scales_col(map, value_col, column)$color,
-             error = function(e) NULL)
+  if (is.character(src) && length(src) == 1L) {
+    attr(column, "blockr_source") <- src
   }
+  bound <- tryCatch(
+    pp_resolve_scales_col(map, value_col, column,
+                          data_colors = data_colors)$color,
+    error = function(e) NULL
+  )
 
   cols <- vapply(levels, function(lv) {
     hit <- if (!is.null(bound) && lv %in% names(bound)) bound[[lv]]
