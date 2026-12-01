@@ -229,3 +229,27 @@ test_that("the column kinds survive the join, in their order", {
   # Inputs without marks give a frame without marks.
   expect_null(attr(join_population(ev, pop), "blockr_kinds"))
 })
+
+test_that("the events' own table attributes survive the join", {
+  ev_m <- ev
+  attr(ev_m, "app_meta") <- list(order = c("B", "A"))
+  pop_m <- pop
+  attr(pop_m, "pop_meta") <- "subject table"
+  out <- join_population(ev_m, pop_m)
+  expect_identical(attr(out, "app_meta"), list(order = c("B", "A")))
+  # The population's table metadata describes the subject table: not copied.
+  expect_null(attr(out, "pop_meta"))
+  # Structure is the join's own, not the input's.
+  expect_identical(class(out), "data.frame")
+  expect_identical(attr(out, "row.names"), seq_len(nrow(out)))
+})
+
+test_that("a copied attribute does not override the join's own", {
+  ev_m <- ev
+  attr(ev_m, "blockr_filters") <- c(ae_flags = "TRTEMFL")
+  pop_m <- pop
+  attr(pop_m, "blockr_filters") <- c(saf = "SAFFL")
+  out <- join_population(ev_m, pop_m)
+  # Both trails, as join_trails() merges them, not just the events' one.
+  expect_identical(names(attr(out, "blockr_filters")), c("ae_flags", "saf"))
+})

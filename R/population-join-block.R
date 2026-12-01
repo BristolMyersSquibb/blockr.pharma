@@ -125,6 +125,24 @@ join_population <- function(events, population, id = "USUBJID") {
   for (key in names(trail)) {
     out <- blockr.dm::add_filter_trail(out, key, trail[[key]])
   }
+  # Any other attribute the events carried, such as metadata an app puts on
+  # a table for the blocks downstream. A filter or a dplyr verb keeps those,
+  # so the join should too. From the events only: the result is the events,
+  # and the population's table-level metadata describes the subject table.
+  restore_table_attrs(out, input)
+}
+
+# Attributes the join sets itself, or that describe the frame's structure.
+join_population_own_attrs <- c(
+  "names", "row.names", "class", "groups",
+  "blockr_provenance", "blockr_kinds", "blockr_filters"
+)
+
+restore_table_attrs <- function(out, from) {
+  attrs <- attributes(from)
+  for (nm in setdiff(names(attrs), join_population_own_attrs)) {
+    attr(out, nm) <- attrs[[nm]]
+  }
   out
 }
 
