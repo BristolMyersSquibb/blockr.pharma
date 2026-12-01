@@ -201,6 +201,10 @@ patient_timeline_frame <- function(data,
   )
   tb <- pt_tables(data, layers)
   opt$scale_map <- scale_map
+  # The source tables, for the level colours they carry in their provenance
+  # (tl_apply_data_colors()). Read off the tables as they arrive, before any
+  # subset could drop the attribute.
+  opt$colour_tables <- tl_colour_tables(tb)
   opt$cmfield <- tl_cm_field(tb$adcm, tl_cm_colour_value(cm_colour))
   group <- pt_group(group, roles, tb$adsl)
   sl <- tl_subjects(tb, group, opt$origin, all_cols = TRUE)
