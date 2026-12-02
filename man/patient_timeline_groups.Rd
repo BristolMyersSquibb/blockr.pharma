@@ -12,11 +12,11 @@ patient_timeline_groups(data, roles = NULL)
 \item{roles}{The study's roles (\code{\link[=patient_timeline_roles]{patient_timeline_roles()}}).}
 }
 \value{
-A named character vector, the first the default.
+A named character vector, the second the default.
 }
 \description{
-The "Group by" choices of the patient timeline's gear: the population
-filter's \code{Group} column when ADSL has one, the study's arm, then every
-other ADSL column, and no grouping. Each named by the column's label and
-name.
+The "Group by" choices of the patient timeline's gear: no grouping, first
+as in the other selects, then the population filter's \code{Group} column when
+ADSL has one, the study's arm, and every other ADSL column. Each named by
+the column's label and name.
 }

@@ -82,7 +82,7 @@ new_timeline_block <- function(summaries = NULL,
   }
   if (is.null(summaries)) summaries <- patient_timeline_summaries()
   summaries <- pt_columns_clean(summaries)
-  # An empty "Group by" is the default, the first choice.
+  # An empty "Group by" is the default, the first column after "No grouping".
   if (!length(sv$group) || !any(nzchar(as.character(unlist(sv$group))))) {
     sv$group <- NULL
   }
@@ -160,7 +160,8 @@ patient_timeline_script <- function() {
     "dth_on <- \"Discontinuation and death\" %in% layers",
     "roles <- blockr.pharma::patient_timeline_roles()",
     "gv <- blockr.pharma::patient_timeline_groups(data, roles)",
-    paste0("group <- factor(gv[1], levels = gv)  #| select(label = ",
+    paste0("group <- factor(gv[min(2, length(gv))], levels = gv)  ",
+           "#| select(label = ",
            "\"Group by\", labels = names(gv))"),
     paste0("sort_col <- \"\"  #| text(label = \"Sorted by\", ",
            "placeholder = \"patient\")"),

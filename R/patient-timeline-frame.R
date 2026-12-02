@@ -427,14 +427,14 @@ PT_NO_GROUP <- "(none)"
 
 #' What the patient timeline can group its patients by
 #'
-#' The "Group by" choices of the patient timeline's gear: the population
-#' filter's `Group` column when ADSL has one, the study's arm, then every
-#' other ADSL column, and no grouping. Each named by the column's label and
-#' name.
+#' The "Group by" choices of the patient timeline's gear: no grouping, first
+#' as in the other selects, then the population filter's `Group` column when
+#' ADSL has one, the study's arm, and every other ADSL column. Each named by
+#' the column's label and name.
 #'
 #' @param data The block's input dm.
 #' @param roles The study's roles ([patient_timeline_roles()]).
-#' @return A named character vector, the first the default.
+#' @return A named character vector, the second the default.
 #' @export
 patient_timeline_groups <- function(data, roles = NULL) {
   adsl <- tryCatch(pt_tables(data, "Treatment")$adsl, error = function(e) NULL)
@@ -450,7 +450,7 @@ patient_timeline_groups <- function(data, roles = NULL) {
       nm
     }
   }, "")
-  stats::setNames(c(cols, PT_NO_GROUP), c(lab, "No grouping"))
+  stats::setNames(c(PT_NO_GROUP, cols), c("No grouping", lab))
 }
 
 # The study's roles from the board's "study_roles" option, NULL outside a

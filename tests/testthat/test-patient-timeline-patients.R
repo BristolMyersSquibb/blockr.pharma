@@ -3,17 +3,17 @@
 
 pt_ids <- function(f) unique(as.character(f$USUBJID))
 
-test_that("Group by offers ADSL's columns, the Group column first", {
+test_that("Group by offers no grouping, then ADSL's columns, Group first", {
   d <- pt_toy()
   g <- patient_timeline_groups(d)
-  expect_identical(unname(g[[1L]]), "ACTARM")
-  expect_identical(unname(g[[length(g)]]), PT_NO_GROUP)
-  expect_identical(names(g)[[length(g)]], "No grouping")
+  expect_identical(unname(g[[1L]]), PT_NO_GROUP)
+  expect_identical(names(g)[[1L]], "No grouping")
+  expect_identical(unname(g[[2L]]), "ACTARM")
   expect_false(any(c("USUBJID", "TRTSDT") %in% g))
   d$adsl$Group <- c("x", "y", "x")
   g <- patient_timeline_groups(d)
-  expect_identical(unname(g[1:2]), c("Group", "ACTARM"))
-  expect_identical(names(g)[[1L]], "Group (population filter)")
+  expect_identical(unname(g[2:3]), c("Group", "ACTARM"))
+  expect_identical(names(g)[[2L]], "Group (population filter)")
 })
 
 test_that("the frame groups by Group, else the arm, or not at all", {
